@@ -1962,6 +1962,12 @@ This provides a record of both feature development and subsequent refinement/tes
 - [W3C CSS Validation Service](https://jigsaw.w3.org/css-validator/)
 - [JSHint](https://jshint.com/)
 
+## Development Assistance
+
+OpenAI's ChatGPT was used as a development support tool during the project for guidance, troubleshooting and the creation of custom visual assets. The final project structure, implementation, testing and development decisions were completed and reviewed by the author.
+
+Where guidance was used, the code was reviewed, adapted and tested within the project before implementation.
+
 ---
 
 # Final Assessment Preparation Status
