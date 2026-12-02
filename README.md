@@ -2161,3 +2161,43 @@ At the final Project 4 assessment-preparation stage:
 - production `DEBUG` disabled: PASS
 
 I-V Tree is a deployed full-stack Django application combining relational data, authentication, permissions, mapping, user-generated content, payments, production email and documented testing.
+
+## Reassessment Testing — 2 December 2026
+
+Following assessor feedback, the application underwent a targeted
+test-driven remediation and regression testing cycle.
+
+| Test area | Result |
+|---|---|
+| Original automated test suite | 58 passed |
+| Updated Stripe test suite | 31 passed |
+| Updated reports test suite | 25 passed |
+| Final full Django test suite | 84 passed |
+| Failed tests | 0 |
+| Django system check issues | 0 |
+| Outstanding model migrations | None |
+| Missing final newlines | 64 files corrected |
+| Production DEBUG | False |
+
+The final automated test suite completed successfully in 38.713 seconds.
+
+Regression tests were committed before implementation changes,
+demonstrating the original defects and subsequent corrections.
+
+### Assessor Feedback Resolution
+
+| Criterion | Remediation |
+|---|---|
+| P4.2 | Server-side Stripe Checkout verification, browser and user association, accurate payment feedback |
+| P5.2 | Replaced placeholder About link with a working homepage anchor |
+| P5.3 | Rotated the historical Django secret key and confirmed production DEBUG=False |
+| Additional feedback | Chronological progress status recalculation |
+| Additional feedback | Hardened webhook state transitions |
+| Additional feedback | Expanded field-level database schema documentation |
+| Additional feedback | Corrected missing final newlines |
+
+### Reassessment Evidence
+
+![84 automated tests passing](docs/testing/referral-django-84-tests-pass.png)
+
+![Production DEBUG disabled](docs/testing/referral-production-debug-false.png)
