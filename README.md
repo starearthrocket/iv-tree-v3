@@ -740,6 +740,147 @@ The user relationship is nullable so a donation record does not depend on the co
 
 ---
 
+
+## Detailed Field Types and Constraints
+
+The following tables document the implemented Django model fields,
+relationships, validation rules, defaults and database constraints.
+
+Each custom model has an automatically generated primary key named `id`.
+Foreign keys reference the relevant model's primary key.
+
+### Profile — accounts.Profile
+
+| Field | Django field type | Constraints and behaviour |
+|---|---|---|
+| id | Automatic primary key | Unique, non-null |
+| user | OneToOneField | Required; unique; references User; CASCADE deletion |
+| avatar_choice | CharField(40) | Defined avatar choices; defaults to Oak Leaf |
+| bio | TextField | Maximum 500 characters; blank permitted |
+| created_at | DateTimeField | Automatically populated on creation |
+| updated_at | DateTimeField | Automatically updated on save |
+
+The one-to-one relationship prevents multiple profiles being associated
+with the same user.
+
+### TreeReport — reports.TreeReport
+
+| Field | Django field type | Constraints and behaviour |
+|---|---|---|
+| id | Automatic primary key | Unique, non-null |
+| owner | ForeignKey | References User; nullable; SET_NULL deletion |
+| title | CharField(120) | Required |
+| tree_species | CharField(120) | Blank permitted |
+| description | TextField | Required |
+| photo | ImageField | Optional; uploaded to tree-reports/ |
+| location_name | CharField(255) | Blank permitted; legacy compatibility |
+| country | CountryField | Required country selection |
+| region | CharField(120) | Blank permitted |
+| town_city | CharField(120) | Blank permitted |
+| latitude | DecimalField(9,6) | Required; validated between -90 and 90 |
+| longitude | DecimalField(9,6) | Required; validated between -180 and 180 |
+| what3words | CharField(80) | Blank permitted |
+| status | CharField(20) | Defined status choices; indexed; defaults to ACTIVE |
+| visibility | CharField(10) | PUBLIC or PRIVATE; indexed; defaults to PUBLIC |
+| created_at | DateTimeField | Automatically populated on creation |
+| updated_at | DateTimeField | Automatically updated on save |
+
+Valid report statuses are ACTIVE, IN_PROGRESS, PROTECTED,
+RESOLVED and NEEDS_ATTENTION.
+
+Reports are ordered by creation date, newest first.
+
+Deleting a user preserves their tree records by setting the owner
+reference to NULL.
+
+### ProgressUpdate — reports.ProgressUpdate
+
+| Field | Django field type | Constraints and behaviour |
+|---|---|---|
+| id | Automatic primary key | Unique, non-null |
+| tree_report | ForeignKey | Required; references TreeReport; CASCADE deletion |
+| author | ForeignKey | References User; nullable; SET_NULL deletion |
+| description | TextField | Required |
+| photo | ImageField | Optional; uploaded to progress-updates/ |
+| status | CharField(20) | TreeReport status choices; blank permitted |
+| created_at | DateTimeField | Automatically populated on creation |
+| updated_at | DateTimeField | Automatically updated on save |
+
+Progress updates form a one-to-many relationship with TreeReport.
+
+The current report status is recalculated after progress-update creation,
+editing or deletion. The most recently created update containing a status
+takes precedence, with the primary key used as a deterministic tie-breaker.
+
+Editing an older update cannot override a newer status-bearing update.
+Clearing or deleting the latest status restores the previous applicable
+status. If no status-bearing updates remain, the report defaults to ACTIVE.
+
+Transactions and report-level row locking support consistent status
+recalculation on the production PostgreSQL database.
+
+### CommunityPost — community.CommunityPost
+
+| Field | Django field type | Constraints and behaviour |
+|---|---|---|
+| id | Automatic primary key | Unique, non-null |
+| author | ForeignKey | References User; nullable; SET_NULL deletion |
+| title | CharField(150) | Required |
+| content | TextField | Required |
+| image | ImageField | Optional; uploaded to community-posts/ |
+| is_published | BooleanField | Defaults to True |
+| created_at | DateTimeField | Automatically populated on creation |
+| updated_at | DateTimeField | Automatically updated on save |
+
+Posts are ordered by creation date, newest first.
+
+Published posts are publicly accessible. Authorisation checks restrict
+modification and deletion to the appropriate authenticated author.
+
+### Donation — support.Donation
+
+| Field | Django field type | Constraints and behaviour |
+|---|---|---|
+| id | Automatic primary key | Unique, non-null |
+| user | ForeignKey | Optional User relationship; nullable; SET_NULL deletion |
+| amount | DecimalField(10,2) | Minimum GBP 1.00 through model validation |
+| stripe_session_id | CharField(255) | Required; database-enforced uniqueness |
+| payment_status | CharField(12) | Defined choices; indexed; defaults to PENDING |
+| created_at | DateTimeField | Automatically populated on creation |
+
+Payment statuses are PENDING, PAID, CANCELLED and FAILED.
+
+The unique Stripe Checkout session identifier associates each donation
+with its external payment session.
+
+The originating browser session and, where applicable, authenticated
+user are checked before payment-return information is displayed.
+Stripe Checkout details are retrieved and verified server-side against
+the stored donation.
+
+Only verified Stripe webhooks update the stored payment status.
+Conditional database updates prevent duplicate events and stale
+failure or expiry events from downgrading confirmed paid donations.
+
+### Validation and Database Integrity
+
+Database-level integrity is provided through primary keys, foreign
+keys, unique fields, nullability and relational constraints.
+
+Django model and form validation provides additional application-level
+rules, including permitted choices, coordinate ranges, character
+lengths and the minimum donation amount.
+
+Model validators and choices are distinguished from explicit database
+CHECK constraints; they are not presented as database-enforced rules
+where no corresponding constraint has been implemented.
+
+Optional text and image fields generally permit blank values rather
+than SQL NULL. Nullable user relationships explicitly permit NULL.
+
+
+---
+
 # Application Structure
 
 The project is separated into reusable Django apps.
@@ -1487,6 +1628,28 @@ The complete production password-reset flow was then tested successfully.
 ---
 
 # Security
+
+## Historical Secret-Key Remediation
+
+Following assessor feedback, the historical Django secret-key exposure
+was addressed on 2 December 2026.
+
+A fresh randomly generated Django secret key was created and the
+production DJANGO_SECRET_KEY environment variable was replaced through
+the Heroku configuration interface.
+
+The current Django settings retrieve the secret exclusively from the
+environment. No replacement secret value is included in the source
+code, documentation, screenshots or version-control commits.
+
+Following rotation, the production website returned HTTP/2 200 over
+HTTPS, confirming that the application remained available.
+
+The historical committed key is no longer the active production key.
+Shared Git history has deliberately not been rewritten pending
+discussion with the assessor, preserving the existing assessment
+and development evidence.
+
 
 Security measures include:
 
