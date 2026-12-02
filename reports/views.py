@@ -1,3 +1,4 @@
+
 import json
 import logging
 import urllib.error
@@ -7,6 +8,7 @@ import urllib.request
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -16,6 +18,32 @@ from .models import ProgressUpdate, TreeReport
 
 
 logger = logging.getLogger(__name__)
+
+
+def recalculate_report_status(report):
+    """Derive the current status from the latest status-bearing update."""
+
+    latest_update = (
+        report.progress_updates
+        .exclude(status='')
+        .order_by('-created_at', '-pk')
+        .first()
+    )
+
+    if latest_update:
+        new_status = latest_update.status
+    else:
+        new_status = TreeReport.Status.ACTIVE
+
+    if report.status != new_status:
+        report.status = new_status
+
+        report.save(
+            update_fields=[
+                'status',
+                'updated_at',
+            ]
+        )
 
 
 def convert_to_what3words(latitude, longitude):
@@ -407,19 +435,20 @@ def progress_create(request, pk):
         )
 
         if form.is_valid():
-            update = form.save(commit=False)
-            update.tree_report = report
-            update.author = request.user
-            update.save()
 
-            if update.status:
-                report.status = update.status
-                report.save(
-                    update_fields=[
-                        'status',
-                        'updated_at',
-                    ]
+            with transaction.atomic():
+                report = get_object_or_404(
+                    TreeReport.objects.select_for_update(),
+                    pk=pk,
+                    owner=request.user,
                 )
+
+                update = form.save(commit=False)
+                update.tree_report = report
+                update.author = request.user
+                update.save()
+
+                recalculate_report_status(report)
 
             messages.success(
                 request,
@@ -464,16 +493,16 @@ def progress_edit(request, pk):
         )
 
         if form.is_valid():
-            update = form.save()
 
-            if update.status:
-                report.status = update.status
-                report.save(
-                    update_fields=[
-                        'status',
-                        'updated_at',
-                    ]
+            with transaction.atomic():
+                report = get_object_or_404(
+                    TreeReport.objects.select_for_update(),
+                    pk=report.pk,
                 )
+
+                update = form.save()
+
+                recalculate_report_status(report)
 
             messages.success(
                 request,
@@ -513,25 +542,16 @@ def progress_delete(request, pk):
     report = update.tree_report
 
     if request.method == 'POST':
-        update.delete()
 
-        latest_update = (
-            report.progress_updates
-            .exclude(status='')
-            .first()
-        )
+        with transaction.atomic():
+            report = get_object_or_404(
+                TreeReport.objects.select_for_update(),
+                pk=report.pk,
+            )
 
-        if latest_update:
-            report.status = latest_update.status
-        else:
-            report.status = TreeReport.Status.ACTIVE
+            update.delete()
 
-        report.save(
-            update_fields=[
-                'status',
-                'updated_at',
-            ]
-        )
+            recalculate_report_status(report)
 
         messages.success(
             request,
