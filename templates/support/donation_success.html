@@ -1,6 +1,7 @@
+
 {% extends 'base.html' %}
 
-{% block title %}Thank You | I-V Tree{% endblock %}
+{% block title %}Payment Status | I-V Tree{% endblock %}
 
 {% block content %}
 <main>
@@ -9,38 +10,163 @@
 
             <div class="support-result-card">
 
-                <p class="section-eyebrow">
-                    Payment complete
-                </p>
+                {% if payment_state == 'paid' %}
 
-                <h1>
-                    Thank you for supporting I-V Tree
-                </h1>
+                    <p class="section-eyebrow">
+                        Payment complete
+                    </p>
 
-                <p>
-                    Your contribution helps towards the operating
-                    and development costs of the I-V Tree platform.
-                </p>
+                    <h1>
+                        Thank you for supporting I-V Tree
+                    </h1>
 
-                <p>
-                    I-V Tree is not currently a registered charity,
-                    and contributions are not eligible for Gift Aid.
-                </p>
+                    <p>
+                        Your payment has been verified successfully.
+                        Your contribution helps towards the operating
+                        and development costs of the I-V Tree platform.
+                    </p>
+
+                    <p>
+                        I-V Tree is not currently a registered charity,
+                        and contributions are not eligible for Gift Aid.
+                    </p>
+
+                {% elif payment_state == 'pending' %}
+
+                    <p class="section-eyebrow">
+                        Payment pending
+                    </p>
+
+                    <h1>
+                        Your payment is not yet confirmed
+                    </h1>
+
+                    <p>
+                        We have not received confirmation that your
+                        payment has completed.
+                    </p>
+
+                    <p>
+                        Refresh this page to check again.
+                        Please avoid making another payment while
+                        your original payment is being processed.
+                    </p>
+
+                {% elif payment_state == 'cancelled' %}
+
+                    <p class="section-eyebrow">
+                        Payment cancelled
+                    </p>
+
+                    <h1>
+                        Checkout was not completed
+                    </h1>
+
+                    <p>
+                        No completed payment has been confirmed
+                        for this Checkout session.
+                    </p>
+
+                    <p>
+                        You can return to the support page if you
+                        would like to try again.
+                    </p>
+
+                {% elif payment_state == 'failed' %}
+
+                    <p class="section-eyebrow">
+                        Payment failed
+                    </p>
+
+                    <h1>
+                        Your payment could not be completed
+                    </h1>
+
+                    <p>
+                        Your contribution has not been confirmed.
+                        You can return to the support page and
+                        try again.
+                    </p>
+
+                {% elif payment_state == 'unavailable' %}
+
+                    <p class="section-eyebrow">
+                        Payment verification unavailable
+                    </p>
+
+                    <h1>
+                        We cannot verify your payment right now
+                    </h1>
+
+                    <p>
+                        We are temporarily unable to confirm your
+                        payment status.
+                    </p>
+
+                    <p>
+                        Please refresh this page later.
+                        Avoid making another payment until your
+                        original payment status is confirmed.
+                    </p>
+
+                {% else %}
+
+                    <p class="section-eyebrow">
+                        Payment not verified
+                    </p>
+
+                    <h1>
+                        We could not verify this payment
+                    </h1>
+
+                    <p>
+                        No valid payment session was found for
+                        your current browser or account.
+                    </p>
+
+                    <p>
+                        This page does not confirm that a payment
+                        has been made.
+                    </p>
+
+                {% endif %}
 
                 <div class="support-result-actions">
-                    <a
-                        href="{% url 'core:home' %}"
-                        class="button button-primary"
-                    >
-                        Return Home
-                    </a>
 
-                    <a
-                        href="{% url 'reports:report_map' %}"
-                        class="button button-outline-dark"
-                    >
-                        Explore Trees
-                    </a>
+                    {% if payment_state == 'paid' %}
+
+                        <a
+                            href="{% url 'core:home' %}"
+                            class="button button-primary"
+                        >
+                            Return Home
+                        </a>
+
+                        <a
+                            href="{% url 'reports:report_map' %}"
+                            class="button button-outline-dark"
+                        >
+                            Explore Trees
+                        </a>
+
+                    {% else %}
+
+                        <a
+                            href="{% url 'support:support_page' %}"
+                            class="button button-primary"
+                        >
+                            Return to Support
+                        </a>
+
+                        <a
+                            href="{% url 'core:home' %}"
+                            class="button button-outline-dark"
+                        >
+                            Return Home
+                        </a>
+
+                    {% endif %}
+
                 </div>
 
             </div>
