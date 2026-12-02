@@ -1,3 +1,4 @@
+
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -279,6 +280,16 @@ class What3WordsLookupTest(TestCase):
         self.assertTrue(data['success'])
 
         self.assertEqual(
+            data['latitude'],
+            50.822500
+        )
+
+        self.assertEqual(
+            data['longitude'],
+            -0.137200
+        )
+
+        self.assertEqual(
             data['what3words'],
             '///windy.order.moods'
         )
@@ -351,4 +362,202 @@ class ProgressUpdateViewTest(TestCase):
         self.assertEqual(
             update.status,
             TreeReport.Status.IN_PROGRESS
+        )
+
+        self.assert_report_status(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+    def create_status_update(self, status):
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_create',
+                args=[self.report.pk],
+            ),
+            {
+                'description': 'Tree monitoring update.',
+                'status': status,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        return self.report.progress_updates.latest('pk')
+
+    def assert_report_status(self, expected_status):
+        self.report.refresh_from_db()
+        self.assertEqual(
+            self.report.status,
+            expected_status,
+        )
+
+    def test_editing_older_update_preserves_latest_status(self):
+        older = self.create_status_update(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+        self.create_status_update(
+            TreeReport.Status.PROTECTED
+        )
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_edit',
+                args=[older.pk],
+            ),
+            {
+                'description': 'Edited historical observation.',
+                'status': TreeReport.Status.NEEDS_ATTENTION,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assert_report_status(
+            TreeReport.Status.PROTECTED
+        )
+
+    def test_deleting_older_update_preserves_latest_status(self):
+        older = self.create_status_update(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+        self.create_status_update(
+            TreeReport.Status.PROTECTED
+        )
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_delete',
+                args=[older.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assert_report_status(
+            TreeReport.Status.PROTECTED
+        )
+
+    def test_deleting_latest_update_restores_previous_status(self):
+        self.create_status_update(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+        latest = self.create_status_update(
+            TreeReport.Status.PROTECTED
+        )
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_delete',
+                args=[latest.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assert_report_status(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+    def test_clearing_latest_status_restores_previous_status(self):
+        self.create_status_update(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+        latest = self.create_status_update(
+            TreeReport.Status.PROTECTED
+        )
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_edit',
+                args=[latest.pk],
+            ),
+            {
+                'description': 'Observation without a status change.',
+                'status': '',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assert_report_status(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+    def test_clearing_only_status_restores_default(self):
+        update = self.create_status_update(
+            TreeReport.Status.PROTECTED
+        )
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_edit',
+                args=[update.pk],
+            ),
+            {
+                'description': 'Observation without status.',
+                'status': '',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assert_report_status(
+            TreeReport.Status.ACTIVE
+        )
+
+    def test_deleting_only_status_restores_default(self):
+        update = self.create_status_update(
+            TreeReport.Status.PROTECTED
+        )
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_delete',
+                args=[update.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assert_report_status(
+            TreeReport.Status.ACTIVE
+        )
+
+    def test_statusless_update_preserves_current_status(self):
+        self.create_status_update(
+            TreeReport.Status.PROTECTED
+        )
+
+        self.create_status_update('')
+
+        self.assert_report_status(
+            TreeReport.Status.PROTECTED
+        )
+
+    def test_editing_latest_status_updates_report(self):
+        latest = self.create_status_update(
+            TreeReport.Status.IN_PROGRESS
+        )
+
+        response = self.client.post(
+            reverse(
+                'reports:progress_edit',
+                args=[latest.pk],
+            ),
+            {
+                'description': 'Protection work completed.',
+                'status': TreeReport.Status.PROTECTED,
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.assert_report_status(
+            TreeReport.Status.PROTECTED
         )
